@@ -1,0 +1,13 @@
+# --- Core Django & API ---
+Django>=4.2
+djangorestframework>=3.14
+django-cors-headers>=3.14.0
+
+# --- Database ---
+psycopg2-binary>=2.9.0
+
+# --- AI & NLP ---
+openai>=1.0.0
+numpy>=1.20.0
+vaderSentiment>=3.3.0
+scikit-learn>=1.0.0

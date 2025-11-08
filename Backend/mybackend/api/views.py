@@ -1,5 +1,6 @@
 # FILE: api/views.py
 
+from django.utils import timezone
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -10,7 +11,6 @@ import numpy as np
 from . import ai_warpper as wrapper 
 
 class ChatAPIView(APIView):
-    
     def get(self, request):
         session_id = request.query_params.get("session_id")
 
@@ -30,30 +30,50 @@ class ChatAPIView(APIView):
     def post(self, request):
         user_name = request.data.get("name")
         user_message = request.data.get("message")
+        session_id = request.data.get("session_id")
+        action = request.data.get("action")
+        if action == "end_session":
+            if not session_id:
+                return Response({"error": "session_id required to end chat"}, status=status.HTTP_400_BAD_REQUEST)
+            try:
+                session = ChatSession.objects.get(id=session_id, is_active=True)
+                session.is_active = False
+                session.ended_at = timezone.now() 
+                session.save()
+                
+                return Response({"message": f"Session {session_id} ended successfully."}, status=status.HTTP_200_OK)
+            except ChatSession.DoesNotExist:
+                return Response({"error": "Active session not found or already closed."}, status=status.HTTP_404_NOT_FOUND)
 
         if not user_message or not user_name:
             return Response(
                 {"error": "Missing 'name' or 'message' in request body"}, 
                 status=status.HTTP_400_BAD_REQUEST
             )
-
-        session, created = ChatSession.objects.get_or_create(
-            user_name=user_name,
-            is_active=True,
-            defaults={'user_name': user_name}
-        )
+        if session_id:
+            try:
+                session = ChatSession.objects.get(id=session_id, is_active=True)
+            except ChatSession.DoesNotExist:
+                session, created = ChatSession.objects.get_or_create(
+                    user_name=user_name,
+                    is_active=True,
+                    defaults={'user_name': user_name}
+                )
+        else:
+            session, created = ChatSession.objects.get_or_create(
+                user_name=user_name,
+                is_active=True,
+                defaults={'user_name': user_name}
+            )
 
         ChatMessage.objects.create(session=session, role="user", message=user_message)
-
         ai_reply = wrapper.get_ai_reply(session, user_message) 
-
         ChatMessage.objects.create(session=session, role="system", message=ai_reply)
 
         return Response(
-            {"reply": {"message": ai_reply}},
+            {"reply": {"message": ai_reply, "session_id": session.id}},
             status=status.HTTP_201_CREATED
         )
-
 class AnalyzeView(APIView):
     
     sia = SentimentIntensityAnalyzer()
