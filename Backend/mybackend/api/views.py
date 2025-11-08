@@ -6,13 +6,10 @@ from rest_framework import status
 from .models import ChatSession, ChatMessage
 from .serializers import ChatSessionSerializer
 from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
+import numpy as np
 from . import ai_warpper as wrapper 
 
 class ChatAPIView(APIView):
-    """
-    Handles the main chat and history/summary retrieval.
-    Mapped to: /api/chat/
-    """
     
     def get(self, request):
         session_id = request.query_params.get("session_id")
