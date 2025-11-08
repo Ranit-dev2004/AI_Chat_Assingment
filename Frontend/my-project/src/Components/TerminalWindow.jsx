@@ -50,16 +50,13 @@ const TerminalCore = forwardRef(({ initialLines, userName, theme }, ref) => {
         const response = await axios.post(API_URL, {
             name: userName,
             message: input,
-            // Pass session_id in subsequent messages
             session_id: currentChat ? currentChat.id : null 
         });
         
-        // Return the full reply object, which contains both 'message' and 'session_id'
         return response.data.reply; 
 
     } catch (error) {
         console.error("API Error:", error.response ? error.response.data : error.message);
-        // Ensure error response has the expected structure to avoid crashing handleChat
         return { message: `[error] Failed to get response from AI. Status: ${error.response?.statusText || 'Network Error'}. Check console for details.`, session_id: null };
     }
 }
@@ -96,15 +93,13 @@ async function handleChat(message) {
     const matches = [...message.matchAll(/<([^>]+)>/g)].map((m) => m[1].trim());
     const parts = matches.length ? matches : [message.trim()];
 
-    // Remove the temporary local ID creation from the initial block
     if (!currentChat) {
-        pushLine(`[system] Starting new chat session...`); // Status message only
+        pushLine(`[system] Starting new chat session...`); 
     }
 
     for (const part of parts) {
-        // 1. Update local state with user message
         setCurrentChat((prev) => ({
-            ...(prev || {}), // Use prev or empty object if null
+            ...(prev || {}),
             messages: [
                 ...(prev ? prev.messages : []),
                 { sender: "user", text: part, time: new Date() },
@@ -112,16 +107,13 @@ async function handleChat(message) {
         }));
         await fakeType(`[${userName}]: ${part}`);
 
-        // 2. Call AI and get the full reply object (including session_id)
         const reply = await realAIResponse(part);
         const aiResponseText = reply.message;
 
-        // 3. Check for the definitive API-assigned session ID
         if (reply.session_id && !currentChat) {
-            // 🚨 FIX: This is the logic that stores the final ID returned by the API
             setCurrentChat((prev) => ({
                 ...(prev || {}),
-                id: reply.session_id, // Store the definitive API-generated ID
+                id: reply.session_id, 
                 start: new Date(),
             }));
             await fakeType(`[system] Started new chat session #${reply.session_id}`);
@@ -129,7 +121,6 @@ async function handleChat(message) {
         
         await fakeType(`[AI]: ${aiResponseText}`);
 
-        // 4. Update local state with AI response
         setCurrentChat((prev) => ({
             ...prev,
             messages: [
@@ -229,13 +220,10 @@ async function endChat() {
     }
 
     try {
-        // CORRECTED API CALL: Target the base API_URL and use the action flag
         await axios.post(API_URL, { 
             session_id: currentChat.id,
-            action: "end_session" // Ensure this matches the flag checked in ChatAPIView.post()
+            action: "end_session"
         });
-
-        // Update local state
         const ended = { ...currentChat, end: new Date() };
         setConversations((prev) => [...prev, ended]);
         setCurrentChat(null);
